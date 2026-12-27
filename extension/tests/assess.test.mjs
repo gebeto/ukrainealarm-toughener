@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { intensityFor, threatFor, NEAR_KM, FAR_KM } from '../assess.js';
+import { intensityFor, threatFor, NEAR_KM, FAR_KM, FLOOR_KM } from '../assess.js';
 
 test('close target gives full intensity', () => {
   assert.equal(threatFor({ km: 20, approaching: true }), 1);
@@ -26,6 +26,12 @@ test('mid-range target is between 0 and 1 and rises as distance falls', () => {
 
 test('close target that is not approaching gives zero', () => {
   assert.equal(threatFor({ km: 25, approaching: false }), 0);
+});
+
+test('very close target gives full intensity even when not approaching', () => {
+  assert.equal(threatFor({ km: 10, approaching: false }), 1);
+  assert.equal(threatFor({ km: FLOOR_KM, approaching: false }), 1);
+  assert.equal(threatFor({ km: 20, approaching: false }), 1, 'boundary is inclusive');
 });
 
 test('no radar distance gives zero', () => {

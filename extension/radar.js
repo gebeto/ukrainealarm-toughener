@@ -18,6 +18,8 @@ export const SELECTORS = Object.freeze({
 export const MIN_CLOSING_KM = 1;
 /** Closing ends when the distance has not fallen by MIN_CLOSING_KM for this long. */
 export const HOLD_MS = 60 * 1000;
+/** A missing distance lasting this long or less keeps the tracker's state; a longer one resets it. */
+export const GAP_MS = 3000;
 
 const LABEL = /^\s*(\d+(?:[.,]\d+)?)\s*(км|km)\s*$/i;
 
@@ -79,6 +81,7 @@ export class ClosingTracker {
     this.low = null;        // lowest reading since the last state change
     this.approaching = false;
     this.lastDropAt = 0;
+    this.missingSince = null; // when the current run of missing readings began
   }
 
   /**
@@ -88,9 +91,14 @@ export class ClosingTracker {
    */
   update(km, now) {
     if (km == null || !Number.isFinite(km)) {
-      this.reset();
-      return false;
+      if (this.missingSince === null) this.missingSince = now;
+      if (now - this.missingSince > GAP_MS) {
+        this.reset();
+        return false;
+      }
+      return this.approaching;
     }
+    this.missingSince = null;
     if (this.ref === null) {
       this.ref = this.low = km;
     } else if (km <= this.ref - MIN_CLOSING_KM) {

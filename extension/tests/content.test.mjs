@@ -117,8 +117,9 @@ test('page mutations that add the overlay sample immediately', () => {
   assert.equal(lastState().km, 42);
 });
 
-test('tab hidden: paused, intensity 0', () => {
+test('tab hidden: paused, intensity 0, approaching carried through a short pause', () => {
+  const { approaching } = lastState();
   document.hidden = true; tick();
-  assert.deepEqual({ ...lastState() }, { radar: 'paused', km: null, approaching: false, intensity: 0 });
+  assert.deepEqual({ ...lastState() }, { radar: 'paused', km: null, approaching, intensity: 0 });
   document.hidden = false;
 });

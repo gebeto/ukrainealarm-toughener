@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDistanceKm, readRadar, ClosingTracker, HOLD_MS } from '../radar.js';
+import { parseDistanceKm, readRadar, ClosingTracker, HOLD_MS, GAP_MS } from '../radar.js';
 
 test('parses Ukrainian and English labels', () => {
   assert.equal(parseDistanceKm('12,3 км'), 12.3);
@@ -109,9 +109,22 @@ test('closing: radar switching to a nearer target counts as approaching', () => 
   assert.deepEqual(run(new ClosingTracker(), [140, 90]), [false, true]);
 });
 
-test('closing: no distance resets the tracker', () => {
+test('closing: a gap longer than GAP_MS resets the tracker', () => {
   const t = new ClosingTracker();
-  run(t, [100, 98]);
-  assert.equal(t.update(null, 3000), false);
-  assert.equal(t.update(97, 4000), false, 'first reading after a gap');
+  assert.deepEqual(run(t, [100, 98]), [false, true]);
+  t.update(null, 2000);
+  assert.equal(t.update(null, 2000 + GAP_MS + 1), false);
+  assert.equal(t.update(97, 2000 + GAP_MS + 1000), false, 'first reading after a long gap');
+});
+
+test('closing: a 1 s gap keeps the target approaching', () => {
+  const t = new ClosingTracker();
+  assert.deepEqual(run(t, [100, 98]), [false, true]);
+  assert.equal(t.update(null, 2000), true);
+  assert.equal(t.update(98.5, 3000), true, 'distance back within 1 km of the low');
+});
+
+test('closing: a drop measured across a 2 s gap counts', () => {
+  const t = new ClosingTracker();
+  assert.deepEqual(run(t, [100, null, null, 99]), [false, false, false, true]);
 });

@@ -26,6 +26,8 @@ The map's radar draws a line from your position to the **nearest target on the m
 
 - The target counts as **closing** once the distance has fallen by at least 1 km. It stays closing while the distance keeps falling by 1 km at least once a minute. It stops when the distance rises 1 km above its lowest reading or stops falling for a minute.
 - While the target is closing, the distance sets the intensity. Otherwise the music stays calm.
+- Within 20 km the music is at full intensity whether or not the target is closing, so a drone passing beside you or circling nearby still sounds at 100%. The status line then reads, for example, `Radar · 12 km · not closing · 100%`.
+- If the radar label blinks out for 3 s or less, closing detection carries on when it comes back instead of starting over. The music still dips briefly during the blink. A longer gap resets it.
 - The radar follows the nearest target, whatever its direction. A nearer target flying past can hide a farther one heading toward you, and the extension cannot see the farther one. When the radar switches to a nearer target, the sudden drop counts as closing.
 - The radar does not show the target's type, so the status line doesn't either.
 
