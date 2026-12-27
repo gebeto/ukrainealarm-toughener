@@ -1,0 +1,94 @@
+# Air Tough: threat music for the alarm map
+
+A Chrome extension for `https://map.ukrainealarm.com/`. It plays the adaptive score from `intensity-music.js`: calm while nothing is coming, rising as the target the map's **radar** is tracking gets closer to you. Intensity is 100% at 30 km or closer and 0% at 300 km or farther.
+
+> An audio aid only, not an official warning. Always follow official air-raid alerts.
+
+Everything stays in your browser. The extension reads the distance that the map's own proximity radar draws on the page. It opens no connections of its own and sends nothing anywhere.
+
+## Install
+
+1. Copy the music engine into the extension (run it again whenever the root `intensity-music.js` changes):
+   ```sh
+   ./scripts/sync-music.sh
+   ```
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose this `extension/` folder.
+3. Open https://map.ukrainealarm.com/ and sign in with Diia. The map only offers its radar to signed-in users.
+4. Turn the radar on: click **Enable radar** in the panel at the bottom right (or the radar button among the map's controls). In the map's dialog, use your device position or place a pin. The map remembers this, so after a reload the radar is usually already on.
+5. Click **Start music** in the panel. Browsers only allow audio after a click, so you need to click again after every reload.
+
+## Using it
+
+- **Panel on the map:** start and stop, volume, a meter, a status line such as `Radar · 38 km · closing · 72%`, and **Enable radar** while the radar is off.
+- **Popup (toolbar icon):** turn the feature on or off and set the volume. Your location is the one set in the map's radar. The extension keeps none of its own.
+
+The map's radar draws a line from your position to the **nearest target on the map**, labeled with its distance (for example `12,3 км`). The extension reads that label about twice a second:
+
+- The target counts as **closing** once the distance has fallen by at least 1 km. It stays closing while the distance keeps falling by 1 km at least once a minute. It stops when the distance rises 1 km above its lowest reading or stops falling for a minute.
+- While the target is closing, the distance sets the intensity. Otherwise the music stays calm.
+- The radar follows the nearest target, whatever its direction. A nearer target flying past can hide a farther one heading toward you, and the extension cannot see the farther one. When the radar switches to a nearer target, the sudden drop counts as closing.
+- The radar does not show the target's type, so the status line doesn't either.
+
+### Status
+
+| Status | Meaning |
+|---|---|
+| `Radar · 38 km · closing · 72%` | The radar shows a target. The music follows it while it is closing. |
+| `Radar on · no target` | The radar is on but draws no target. |
+| `Radar off` | The radar is offered but off. Use **Enable radar**. |
+| `Radar paused` | The tab is hidden, and the map does not draw the radar in the background. |
+| `Radar unavailable` | The map shows no radar button: you are not signed in with Diia, the session expired, or the site changed. See below. |
+
+## Tests
+
+```sh
+cd extension && npm test
+```
+
+This covers the label parsing, radar status, closing detection, the distance-to-intensity curve, the status text, and the content script running against a fake map page.
+
+## Simulating a radar target
+
+In DevTools on the map tab, paste this. It adds a stand-in radar button and label ahead of the real ones, flies a target from 300 km to 15 km over about a minute, and then removes both:
+
+```js
+(async () => {
+  const trigger = Object.assign(document.createElement('button'), { className: 'mapRadarTrigger' });
+  trigger.setAttribute('aria-pressed', 'true');
+  trigger.style.display = 'none';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'mapRadarOverlay');
+  svg.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px';
+  const group = document.createElementNS(svg.namespaceURI, 'g');
+  group.setAttribute('class', 'mapRadarOverlay__distance');
+  const label = document.createElementNS(svg.namespaceURI, 'text');
+  label.setAttribute('class', 'mapRadarOverlay__label');
+  group.append(label); svg.append(group);
+  document.body.prepend(trigger, svg); // first in the document, so the extension reads these
+  for (let km = 300; km >= 15; km -= 5) {
+    label.textContent = `${km} км`;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  trigger.remove(); svg.remove();
+})();
+```
+
+Keep the tab visible while it runs. The panel should show `closing` from the second step and the meter should climb to 100%.
+
+## When the site changes
+
+The extension relies on the radar markup in the map page and in `main-map/js/mapSurfaceRuntime.js` (function `On`). All of it lives at the top of `radar.js`:
+
+- `SELECTORS.trigger` (`.mapRadarTrigger`): the radar button. The page sets `aria-pressed="true"` while the radar is on, and keeps the button `hidden` for users who are not signed in with Diia.
+- `SELECTORS.overlay` (`.mapRadarOverlay`): the SVG the page adds to the map while the radar is on.
+- `SELECTORS.distanceGroup` / `SELECTORS.label` (`.mapRadarOverlay__distance`, `.mapRadarOverlay__label`): the distance badge. The page sets `display: none` on the group when there is no target.
+- The label format: `12,3 км` on the Ukrainian page, `12.3 km` on the English one (`parseDistanceKm`).
+
+To refresh them:
+
+1. Download the live runtime: `curl -s https://map.ukrainealarm.com/ | grep -o 'main-map/js/mapSurfaceRuntime.js[^"]*'`, then fetch that file.
+2. Search for `mapRadarOverlay__label` to find the overlay's classes, and the text template next to it (`` `${…} ${o("км","km")}` ``) for the label format.
+3. Search for `data-map-radar-open` in the page HTML and in the runtime for the trigger and how it sets `aria-pressed`.
+4. Update `radar.js`, run `npm test`, reload the extension, and check that the panel's distance matches the label on the map.
+
+When the label is visible but cannot be parsed, the console shows `[air-tough] radar label not understood: …` and the status shows `no target`.

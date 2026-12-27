@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Air Tough</title>
+  <style>
+    body { margin: 0; width: 280px; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #18181b; }
+    main { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+    h1 { margin: 0; font-size: 15px; }
+    label { display: flex; align-items: center; gap: 8px; }
+    input[type=range] { flex: 1; }
+    .hint { margin: 0; color: #52525b; font-size: 12px; }
+    .note { margin: 0; padding: 8px; border-radius: 6px; background: #fef3c7; color: #78350f; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Threat music</h1>
+    <label><input id="enabled" type="checkbox"> Enabled on map.ukrainealarm.com</label>
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+    <p class="hint">Distance comes from the map's radar. Turn it on with the radar button on the map (or <b>Enable radar</b> in the panel) and set your position there.</p>
+    <p class="note">An audio aid only, not an official warning. Always follow official air-raid alerts.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
