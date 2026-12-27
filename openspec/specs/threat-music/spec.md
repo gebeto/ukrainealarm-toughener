@@ -65,8 +65,8 @@ The on-page control SHALL show the radar status and the current threat intensity
 - **THEN** the control shows "120 km", that the target is approaching, and the current intensity
 
 #### Scenario: Target not approaching
-- **WHEN** the radar shows 25 km and the target is not approaching
-- **THEN** the control shows "25 km", that the target is not approaching, and intensity 0%
+- **WHEN** the radar shows 25 km, the target is not approaching, and the threat intensity is decaying at 0.8
+- **THEN** the control shows "25 km", that the target is not approaching, and intensity 80%
 
 #### Scenario: Feed unsupported
 - **WHEN** the radar status is `unavailable`

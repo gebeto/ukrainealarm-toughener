@@ -7,7 +7,7 @@ Decides which live targets are flying toward the user's location and turns the n
 ## Requirements
 
 ### Requirement: Map distance to threat intensity
-The threat intensity SHALL come from the radar distance while the target is approaching and within 300 km: 1.0 at 30 km or less, 0.0 at 300 km or more, and between them a smooth value that never decreases as the distance falls. When the radar distance is 20 km or less, the intensity SHALL be 1.0 whether or not the target is approaching. When there is no radar distance, or the target is farther than 20 km and not approaching, the intensity SHALL be 0.0.
+The threat intensity SHALL come from the radar distance while the target is approaching and within 300 km: 1.0 at 30 km or less, 0.0 at 300 km or more, and between them a smooth value that never decreases as the distance falls. When the radar distance is 20 km or less, the intensity SHALL be 1.0 whether or not the target is approaching. With no radar distance it SHALL be 0.0; otherwise it SHALL follow "Ease intensity down after approach stops".
 
 #### Scenario: Close target
 - **WHEN** the target is approaching and the radar distance is 20 km
@@ -26,8 +26,8 @@ The threat intensity SHALL come from the radar distance while the target is appr
 - **THEN** the threat intensity is computed from 80 km, the distance the radar shows
 
 #### Scenario: Close target flying away
-- **WHEN** the radar distance is 25 km but the target is not approaching
-- **THEN** the threat intensity is 0.0
+- **WHEN** the radar distance is 25 km, the target is not approaching, and the threat intensity was 0.9 one second earlier
+- **THEN** the threat intensity is 0.88, not 0.0
 
 #### Scenario: Very close target not approaching
 - **WHEN** the radar distance is 10 km and the target is not approaching
@@ -40,6 +40,33 @@ The threat intensity SHALL come from the radar distance while the target is appr
 #### Scenario: No radar distance
 - **WHEN** the radar status is anything other than `tracking`
 - **THEN** the threat intensity is 0.0
+
+### Requirement: Ease intensity down after approach stops
+When the target is farther than 20 km and not approaching, the threat intensity SHALL fall from its previous value by 0.02 per second. It SHALL never go below 0.0, and never above the intensity the same distance gives an approaching target. A radar gap of 3 s or less SHALL NOT reset the value being decayed. After a longer gap, or on a first reading, the decay SHALL start from 0.0.
+
+#### Scenario: Steady decay near the user
+- **WHEN** the threat intensity is 1.0 for a target approaching at 25 km, and the target then stops approaching while the radar distance stays between 25 km and 30 km
+- **THEN** the threat intensity is 0.98 after 1 s and 0.8 after 10 s
+
+#### Scenario: Decay reaches calm
+- **WHEN** the threat intensity is 1.0 and the target, farther than 20 km, then stays not approaching for 50 s
+- **THEN** the threat intensity is 0.0
+
+#### Scenario: Fast retreat
+- **WHEN** the intensity is decaying and the radar distance rises to 200 km
+- **THEN** the threat intensity is no greater than the intensity an approaching target at 200 km would give
+
+#### Scenario: Approaching again
+- **WHEN** the intensity is decaying and the target starts approaching again at 60 km
+- **THEN** the threat intensity is the intensity an approaching target at 60 km gives
+
+#### Scenario: New target not approaching
+- **WHEN** the radar shows a distance of 25 km for the first time, or again after showing none for more than 3 s, and the target is not approaching
+- **THEN** the threat intensity is 0.0
+
+#### Scenario: Short gap while decaying
+- **WHEN** the intensity is decaying at 0.6, the radar distance then disappears, and it shows again 3 s after that reading with the target still not approaching
+- **THEN** the threat intensity is 0.0 during the gap and 0.54 when the distance shows again
 
 ### Requirement: Re-assess continuously
 The extension SHALL recompute the threat intensity whenever the radar status or distance changes, and at least once every second while the map is open.

@@ -25,9 +25,9 @@ Everything stays in your browser. The extension reads the distance that the map'
 The map's radar draws a line from your position to the **nearest target on the map**, labeled with its distance (for example `12,3 км`). The extension reads that label about twice a second:
 
 - The target counts as **closing** once the distance has fallen by at least 1 km. It stays closing while the distance keeps falling by 1 km at least once a minute. It stops when the distance rises 1 km above its lowest reading or stops falling for a minute.
-- While the target is closing, the distance sets the intensity. Otherwise the music stays calm.
+- While the target is closing, the distance sets the intensity. When it stops closing, the music does not snap to calm: it eases down by about 2% a second, so full intensity takes about 50 s to fade out. It never stays above what the current distance would give a closing target, so it falls faster when the target is clearly moving away. A target first seen when it is not closing starts calm. The status line shows the easing value, for example `Radar · 25 km · not closing · 80%`.
 - Within 20 km the music is at full intensity whether or not the target is closing, so a drone passing beside you or circling nearby still sounds at 100%. The status line then reads, for example, `Radar · 12 km · not closing · 100%`.
-- If the radar label blinks out for 3 s or less, closing detection carries on when it comes back instead of starting over. The music still dips briefly during the blink. A longer gap resets it.
+- If the radar label blinks out for 3 s or less, closing detection carries on when it comes back instead of starting over. The music still dips briefly during the blink, then resumes easing from where it was. A longer gap resets both, and the music starts calm.
 - The radar follows the nearest target, whatever its direction. A nearer target flying past can hide a farther one heading toward you, and the extension cannot see the farther one. When the radar switches to a nearer target, the sudden drop counts as closing.
 - The radar does not show the target's type, so the status line doesn't either.
 

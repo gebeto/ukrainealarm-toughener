@@ -102,8 +102,32 @@ test('radar on: tracks the distance and rises only while closing', async () => {
   assert.equal(lastState().approaching, true);
   assert.ok(lastState().intensity > 0);
   assert.equal(music.intensity.at(-1), lastState().intensity, 'music follows the intensity');
+  const closing = lastState().intensity;
   now += 1000; radar(100); tick();
   assert.equal(lastState().approaching, false);
+  const easing = lastState().intensity;
+  assert.ok(easing > 0 && easing < closing, `eases down from ${closing}, got ${easing}`);
+  assert.equal(music.intensity.at(-1), easing, 'music follows the decay');
+});
+
+test('not closing: intensity keeps easing down and reaches 0 after 50 s', () => {
+  let previous = lastState().intensity;
+  for (let t = 0; t < 51_000; t += 500) {
+    now += 500; radar(100); tick();
+    assert.equal(lastState().approaching, false);
+    assert.ok(lastState().intensity <= previous, 'never rises while not closing');
+    previous = lastState().intensity;
+  }
+  assert.equal(lastState().intensity, 0);
+  assert.equal(music.intensity.at(-1), 0);
+});
+
+test('sample with no distance shows intensity 0', () => {
+  now += 500; radar(98.5); tick();
+  now += 500; radar(97); tick();
+  assert.ok(lastState().intensity > 0);
+  overlayShown = false; tick();
+  assert.equal(lastState().radar, 'no target');
   assert.equal(lastState().intensity, 0);
   assert.equal(music.intensity.at(-1), 0);
 });

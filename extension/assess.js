@@ -26,3 +26,26 @@ export function threatFor({ km, approaching }) {
   if (km == null) return 0;
   return km <= FLOOR_KM || approaching ? intensityFor(km) : 0;
 }
+
+/** How fast the intensity eases down, per second, once a target farther than FLOOR_KM stops approaching. */
+export const DECAY_PER_S = 0.02;
+
+/**
+ * Next threat for a reading that has a radar distance, given the last such result.
+ * Approaching or within FLOOR_KM: same as threatFor. Otherwise the held intensity falls by
+ * DECAY_PER_S per second, never below 0 nor above intensityFor(km). A held value older than
+ * gapMs (or none) counts as 0, so a new target that is not approaching starts calm.
+ * @param {{km:number, approaching:boolean}} reading
+ * @param {{intensity:number, at:number}|null} held
+ * @param {number} now ms
+ * @param {{gapMs:number}} options
+ * @returns {{intensity:number, at:number}}
+ */
+export function nextThreat({ km, approaching }, held, now, { gapMs }) {
+  if (km == null || km <= FLOOR_KM || approaching) return { intensity: threatFor({ km, approaching }), at: now };
+  const fresh = held && now - held.at <= gapMs;
+  const base = fresh ? held.intensity : 0;
+  const elapsedS = fresh ? Math.max(0, now - held.at) / 1000 : 0;
+  const intensity = Math.min(intensityFor(km), Math.max(0, base - DECAY_PER_S * elapsedS));
+  return { intensity, at: now };
+}

@@ -8,7 +8,7 @@
   const DEFAULTS = { enabled: true, volume: 0.6 };
   const load = (path) => import(chrome.runtime.getURL(path));
 
-  const [{ threatFor }, { readRadar, ClosingTracker, SELECTORS }, { createControl }, { IntensityMusic }] = await Promise.all([
+  const [{ nextThreat }, { readRadar, ClosingTracker, SELECTORS, GAP_MS }, { createControl }, { IntensityMusic }] = await Promise.all([
     load('assess.js'), load('radar.js'), load('ui.js'), load('intensity-music.js'),
   ]);
 
@@ -21,6 +21,8 @@
   let music = null;
   let playing = false;
   let current = 0;
+  /** Last threat computed from a radar distance, so it can ease down after the target stops closing. */
+  let held = null;
   let last = { radar: 'unavailable', km: null, approaching: false, intensity: 0 };
 
   // Radar ------------------------------------------------------------------------
@@ -29,7 +31,11 @@
     const now = Date.now();
     const { status, km } = readRadar(document, { hidden: document.hidden });
     const approaching = tracker.update(status === 'tracking' ? km : null, now);
-    const intensity = status === 'tracking' ? threatFor({ km, approaching }) : 0;
+    let intensity = 0;
+    if (status === 'tracking' && km != null) {
+      held = nextThreat({ km, approaching }, held, now, { gapMs: GAP_MS });
+      intensity = held.intensity;
+    }
     last = { radar: status, km, approaching, intensity };
     ui?.update(last);
     if (music && playing && intensity !== current) {
