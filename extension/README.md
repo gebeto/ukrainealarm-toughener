@@ -8,7 +8,7 @@ Everything stays in your browser. The extension reads the distance that the map'
 
 ## Install
 
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose this `extension/` folder.
+1. Download `air-tough-<version>.zip` from the [latest release](https://github.com/gebeto/ukrainealarm-toughener/releases/latest) and extract it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the extracted folder (the one with `manifest.json`). When working from a clone, choose this `extension/` folder instead.
 2. Open https://map.ukrainealarm.com/ and sign in with Diia. The map only offers its radar to signed-in users.
 3. Turn the radar on: click **Enable radar** in the panel at the bottom left (or the radar button among the map's controls). In the map's dialog, use your device position or place a pin. The map remembers this, so after a reload the radar is usually already on.
 4. Click **Start music** in the panel. Browsers only allow audio after a click, so you need to click again after every reload.
@@ -44,6 +44,24 @@ cd extension && npm test
 ```
 
 This covers the label parsing, radar status, closing detection, the distance-to-intensity curve, the status text, and the content script running against a fake map page.
+
+## Releasing
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`. It checks that the tag matches the `version` in `manifest.json`, runs the tests, builds `air-tough-<version>.zip` and attaches it to the GitHub Release for the tag (creating the release if needed, replacing an asset of the same name if it already exists).
+
+1. Bump `version` in `extension/manifest.json`, for example to `0.2.1`, and commit.
+2. Tag and push: `git tag v0.2.1 && git push origin v0.2.1`.
+3. Check the workflow run and the release's assets on GitHub.
+
+To build the same package locally, run from the repository root:
+
+```sh
+./scripts/package.sh   # prints dist/air-tough-<version>.zip
+```
+
+The package holds only the files the browser loads. Tests, `package.json`, this README and dotfiles are left out, and the script fails if a file the manifest references is missing.
+
+**Tag does not match the manifest.** If you pushed a tag before bumping the version, the job fails at the version check and publishes nothing. Delete the tag (`git tag -d vX.Y.Z && git push origin :refs/tags/vX.Y.Z`), bump `manifest.json`, commit, and tag again.
 
 ## Simulating a radar target
 

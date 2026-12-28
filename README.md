@@ -10,12 +10,12 @@ Air Tough — це розширення для браузера Chrome, яке �
 
 Розширення немає в Chrome Web Store, тому його встановлюють вручну. Це займає кілька хвилин.
 
-1. Відкрийте сторінку проєкту на GitHub: [github.com/gebeto/ukrainealarm-boss-alert-extension](https://github.com/gebeto/ukrainealarm-boss-alert-extension).
-2. Натисніть зелену кнопку **Code**, а потім **Download ZIP**.
+1. Відкрийте сторінку останнього випуску на GitHub: [github.com/gebeto/ukrainealarm-toughener/releases/latest](https://github.com/gebeto/ukrainealarm-toughener/releases/latest).
+2. У розділі **Assets** завантажте файл `air-tough-<версія>.zip`, наприклад `air-tough-0.2.1.zip`.
 3. Розпакуйте завантажений архів у зручне місце, наприклад у папку «Документи».
 4. У Chrome введіть в адресному рядку `chrome://extensions` і натисніть Enter.
 5. Праворуч угорі увімкніть перемикач **Developer mode** (режим розробника).
-6. Натисніть **Load unpacked** і виберіть папку `extension` усередині розпакованого архіву.
+6. Натисніть **Load unpacked** і виберіть розпаковану папку (ту, в якій лежить файл `manifest.json`).
 
 Готово: у списку з'явиться розширення **Air Tough**. Не видаляйте й не переносьте розпаковану папку: Chrome запускає розширення саме з неї. Так само можна встановити розширення в інших браузерах на основі Chrome, як-от Edge чи Brave.
 
