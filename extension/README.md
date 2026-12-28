@@ -8,14 +8,10 @@ Everything stays in your browser. The extension reads the distance that the map'
 
 ## Install
 
-1. Copy the music engine into the extension (run it again whenever the root `intensity-music.js` changes):
-   ```sh
-   ./scripts/sync-music.sh
-   ```
-2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose this `extension/` folder.
-3. Open https://map.ukrainealarm.com/ and sign in with Diia. The map only offers its radar to signed-in users.
-4. Turn the radar on: click **Enable radar** in the panel at the bottom right (or the radar button among the map's controls). In the map's dialog, use your device position or place a pin. The map remembers this, so after a reload the radar is usually already on.
-5. Click **Start music** in the panel. Browsers only allow audio after a click, so you need to click again after every reload.
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose this `extension/` folder.
+2. Open https://map.ukrainealarm.com/ and sign in with Diia. The map only offers its radar to signed-in users.
+3. Turn the radar on: click **Enable radar** in the panel at the bottom left (or the radar button among the map's controls). In the map's dialog, use your device position or place a pin. The map remembers this, so after a reload the radar is usually already on.
+4. Click **Start music** in the panel. Browsers only allow audio after a click, so you need to click again after every reload.
 
 ## Using it
 

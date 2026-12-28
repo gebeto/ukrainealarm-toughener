@@ -5,8 +5,6 @@
  *   const music = new IntensityMusic();
  *   button.onclick = () => music.start();   // browsers need a click first
  *   music.setIntensity(0.8);                // how close the rocket is, call as often as you like
- *   music.land();                           // touchdown: impact, then the fight starts
- *   music.destroy();                        // explosion, then back to calm
  */
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const ramp = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -110,38 +108,6 @@ export class IntensityMusic {
     this.sources = [];
   }
 
-  /** The rocket touches down: everything ducks under the impact, then the fight starts on beat one. */
-  land() {
-    this.target = this.intensity = 1;
-    this.step = this.bar = 0;
-    const now = this.context.currentTime + 0.01;
-    this.nextTime = Math.max(this.nextTime ?? 0, now + 0.9);
-    this.#duck(now, 0.04, 0.8, 0.06);
-    this.#boom(now, 1.8, 0.8);
-  }
-
-  /** The rocket blows up: a big blast, near silence, then the calm music fades back in. */
-  destroy() {
-    this.setIntensity(0, { glide: 0.5 });
-    const now = this.context.currentTime + 0.01;
-    this.#duck(now, 0.02, 1.8, 0.9);
-    this.#boom(now, 3.2, 1);
-    for (const delay of [0.16, 0.37, 0.7]) this.#boom(now + delay, 1, 0.35);
-  }
-
-  #duck(time, level, hold, recover) {
-    const { gain } = this.ducker;
-    gain.cancelScheduledValues(time);
-    gain.setTargetAtTime(level, time, 0.02);
-    gain.setTargetAtTime(1, time + hold, recover);
-  }
-
-  #boom(time, length, gain) {
-    this.#drum(this.fx, time, 150, 27, length, gain);
-    this.#hit(this.fx, { time, length: length * 0.8, gain: gain * 0.5, type: 'lowpass', freq: 900 });
-    this.#hit(this.fx, { time, length: length * 0.3, gain: gain * 0.4, type: 'bandpass', freq: 2400, q: 0.4 });
-  }
-
   /** Queue a fixed length at once, for an OfflineAudioContext. */
   scheduleAll(seconds) {
     this.playing = true;
@@ -156,8 +122,6 @@ export class IntensityMusic {
     this.nextTime = time;
     this.step = this.bar = 0;
     this.mood = 'calm';
-    this.ducker.gain.cancelScheduledValues(0);
-    this.ducker.gain.setValueAtTime(1, time);
     const crackle = this.#loop(this.crackleBuffer, time);
     crackle.connect(this.bus.crackle);
     const roar = this.#loop(this.noise, time);
@@ -206,10 +170,7 @@ export class IntensityMusic {
     comp.release.value = 0.16;
     const clip = c.createWaveShaper();
     clip.curve = this.#curve(1.1);
-    this.ducker = c.createGain();
-    this.fx = c.createGain();
-    this.fx.connect(comp);
-    this.tone.connect(this.ducker).connect(comp).connect(clip).connect(this.master).connect(this.output);
+    this.tone.connect(comp).connect(clip).connect(this.master).connect(this.output);
 
     const reverb = c.createConvolver();
     reverb.buffer = this.#impulse(1.8);
@@ -364,7 +325,7 @@ export class IntensityMusic {
     }
     this.tone.frequency.setTargetAtTime(2600 * (17000 / 2600) ** ramp(x, 0.05, 0.75), this.nextTime, 0.1);
 
-    // Whistle drops from 1500 to 330 Hz on approach and stops once the rocket has landed.
+    // Whistle drops from 1500 to 330 Hz on approach and fades out between intensity 0.93 and 0.98.
     const near = ramp(x, 0.15, 0.92);
     this.whistle.frequency.setTargetAtTime(1500 * (330 / 1500) ** near, this.nextTime, 0.12);
     this.whistleGain.gain.setTargetAtTime(0.05 * ramp(x, 0.2, 0.6) * (1 - ramp(x, 0.93, 0.98)), this.nextTime, 0.08);
