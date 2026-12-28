@@ -1,10 +1,10 @@
-# Spec Delta
+# release-packaging Specification
 
 ## Purpose
 
 Produces a versioned, installable zip of the extension and publishes it as a GitHub Release asset, so users can download one clean build per version instead of the whole repository.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Package contains only the extension's runtime files
 The package SHALL be a zip with `manifest.json` at its root and every file the manifest loads (content script, modules, popup). It MUST NOT contain tests, `package.json`, the README or hidden files.
