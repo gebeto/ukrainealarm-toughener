@@ -61,6 +61,51 @@ The server SHALL listen on the port given by the `PORT` environment variable, de
 - **WHEN** the server starts with `PORT=8080`
 - **THEN** it accepts HTTP connections on port `8080`
 
+### Requirement: Listen on all interfaces by default
+The server SHALL bind to `0.0.0.0` (all IPv4 interfaces) when the `HOST` environment variable is unset, and SHALL bind to the address given in `HOST` when it is set.
+
+#### Scenario: Default bind address
+- **WHEN** the server starts without `HOST` set
+- **THEN** it accepts HTTP connections on every IPv4 interface of the machine, including its local network address
+
+#### Scenario: Custom bind address
+- **WHEN** the server starts with `HOST=127.0.0.1`
+- **THEN** it accepts HTTP connections on `127.0.0.1` only and refuses them on the machine's local network address
+
+### Requirement: Report local and network URLs at startup
+Once listening, the server SHALL print a local URL `http://localhost:<port>/` and one `http://<ip>:<port>/` URL for every non-internal IPv4 address of the machine. When bound to a specific `HOST` other than a wildcard address (`0.0.0.0` or `::`), it SHALL print only the URL for that host.
+
+#### Scenario: Machine with one LAN address
+- **WHEN** the server starts on port `3000` with default `HOST` on a machine whose non-internal IPv4 address is `192.168.1.23`
+- **THEN** the startup output contains `http://localhost:3000/` and `http://192.168.1.23:3000/`
+
+#### Scenario: Internal and IPv6 addresses skipped
+- **WHEN** the machine also has the loopback address `127.0.0.1` and IPv6 addresses
+- **THEN** no network URL is printed for the loopback or IPv6 addresses
+
+#### Scenario: No network interface
+- **WHEN** the machine has no non-internal IPv4 address
+- **THEN** the server prints the local URL and states that no network address was found
+
+### Requirement: Report public URL at startup
+After it starts listening, the server SHALL look up the machine's public IPv4 address once and print `http://<public-ip>:<port>/`, noting it is reachable only if the port is open or forwarded to this machine. The lookup SHALL NOT delay accepting connections and SHALL time out within 5 seconds.
+
+#### Scenario: Lookup succeeds
+- **WHEN** the public IP service answers `203.0.113.5` and the port is `3000`
+- **THEN** the startup output contains `http://203.0.113.5:3000/` with the port-forwarding note
+
+#### Scenario: Lookup fails
+- **WHEN** the public IP service is unreachable, times out, responds non-2xx, or answers something that is not an IP address
+- **THEN** the server prints that the public address is unavailable with the reason, and keeps running and serving requests
+
+#### Scenario: Server serves before lookup completes
+- **WHEN** a client requests `GET /osint` while the public IP lookup is still pending
+- **THEN** the request is served normally
+
+#### Scenario: Lookup skipped for a specific host
+- **WHEN** the server starts with `HOST` set to an address other than `0.0.0.0` or `::`
+- **THEN** no public IP lookup is made
+
 ### Requirement: Heading-oriented triangle position markers
 In the GeoJSON output, the `role: "position"` feature of a track with a finite numeric `heading` SHALL have `Polygon` geometry. The polygon is an isosceles triangle centred on the track position. Its apex points along `heading` (compass degrees, clockwise from north), so the triangle shows the object's front and direction of travel.
 
@@ -101,3 +146,33 @@ The triangle marker SHALL replace only `position` geometries. `path` features SH
 #### Scenario: Path and predicted features
 - **WHEN** GeoJSON is produced for a track with a path and a predicted position
 - **THEN** the `path` feature is a `LineString` whose last coordinate is `[lng, lat]` of the track, and the `predicted` feature is a `Point`
+
+### Requirement: Serve the web client
+The server SHALL respond to `GET /` with the web client's HTML page, and SHALL serve the scripts, styles and map library assets that page loads from the same origin, so the page works with no other server and no build step.
+
+#### Scenario: Page requested
+- **WHEN** a client requests `GET /`
+- **THEN** the server responds `200` with `Content-Type: text/html`
+
+#### Scenario: Shared threat modules
+- **WHEN** the page loads the extension's distance-to-intensity, closing-detection and music modules
+- **THEN** the server responds `200` with a JavaScript content type and the same source as the files in `extension/`
+
+#### Scenario: Map library
+- **WHEN** the page loads the map library's script and stylesheet
+- **THEN** the server responds `200` for each
+
+### Requirement: Expose only the web client's files
+Besides `GET /osint`, the server SHALL serve only the web client's own files, the listed shared extension modules and the map library's assets. It MUST NOT serve other repository or server files.
+
+#### Scenario: Server source requested
+- **WHEN** a client requests `GET /server.js` or `GET /package.json`
+- **THEN** the server responds `404`
+
+#### Scenario: Unlisted extension file requested
+- **WHEN** a client requests the extension's `content.js` or `manifest.json` through the shared-module path
+- **THEN** the server responds `404`
+
+#### Scenario: Feed still served
+- **WHEN** a client requests `GET /osint` after the web client routes are added
+- **THEN** the response is unchanged from the existing `osint-tracks-proxy` requirements

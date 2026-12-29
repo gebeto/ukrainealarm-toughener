@@ -186,3 +186,39 @@ flowchart LR
   BTN["'Start music' click<br/>(user gesture needed for audio)"] --> ST["new IntensityMusic, then start()"]
 ```
 
+
+## 8. Web client on targets-server
+
+`targets-server` also serves a browser page at `/` that follows every live OSINT target instead of the one the alarm map's radar points at, and needs no Diia sign-in. It reuses the extension's threat rules and music unchanged: the server serves `extension/assess.js`, `radar.js` and `intensity-music.js` at `/lib/` from an allow-list, so there is one copy of each. The user's position stays in the browser; `/osint` is requested with no location.
+
+The data path is: **`/osint` poll → `threat.js` geometry + per-target state → shared `assess.js` / `ClosingTracker` → `IntensityMusic`**.
+
+Spec: `openspec/specs/targets-web-client`, `track-threat-assessment` and `osint-tracks-proxy`. Usage: `targets-server/README.md`.
+
+```mermaid
+flowchart LR
+  UP[("api.alerts.in.ua<br/>osint.mp")] --> SRV["targets-server/server.js<br/>GET /osint → decoded JSON"]
+  SRV -->|"poll every 10 s<br/>(no location sent)"| APP
+
+  subgraph Browser["targets-server/public (browser)"]
+    GEO["navigator.geolocation<br/>or map-click pin (localStorage)"] --> APP["app.js<br/>orchestrator"]
+    APP -->|"setUser(pos)<br/>assess(tracks, now)"| THREAT["threat.js<br/>distanceKm / bearingDeg / headingAtUser<br/>TrackThreats: per-id ClosingTracker + held"]
+    THREAT -->|"targets, intensity, driving"| APP
+    THREAT -->|"describe(state)"| APP
+    APP --> MAP["Leaflet map<br/>markers, paths, driving line"]
+    APP --> PANEL["panel + target list"]
+    APP -->|"setIntensity(x, glide 1.5 s up / 4 s down)"| MUSIC["IntensityMusic<br/>(/lib/intensity-music.js)"]
+  end
+
+  ASSESS["extension/assess.js<br/>nextThreat()"] -. "served at /lib/" .-> THREAT
+  RADAR["extension/radar.js<br/>ClosingTracker"] -. "served at /lib/" .-> THREAT
+```
+
+Per target, keyed by track id:
+
+- **Geometry:** haversine distance (R = 6371 km) from the user, and the bearing from the target to the user. The heading points at the user when it is within `HEADING_CONE_DEG` (30°) of that bearing.
+- **Closing:** the target's `ClosingTracker` is fed only when its `updated` time changes, with that feed time, so repeated polls of one update are no-ops and the 60 s `HOLD_MS` means "fell ≥ 1 km between consecutive updates". A user move of more than 0.5 km resets every tracker.
+- **Intensity:** `approaching = headingAtUser || tracker.approaching`, then `nextThreat` with wall-clock time and `STALE_GAP_MS` = 30 s. Ids missing from a snapshot are dropped.
+- **Overall:** the music follows the highest per-target intensity; that target (nearest on ties) is the *driving* target shown with a dashed line.
+
+`threat.js` takes `nextThreat` and `ClosingTracker` as arguments (`createThreatModel`), because `/lib/` paths exist only behind the server: the page passes the served modules, and `targets-server/test/threat.test.js` passes the real `extension/` files, so a breaking change to them fails both test suites.

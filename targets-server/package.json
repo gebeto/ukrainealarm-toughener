@@ -5,7 +5,8 @@
   "type": "module",
   "dependencies": {
     "@msgpack/msgpack": "^3.1.3",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "leaflet": "^1.9.4"
   },
   "scripts": {
     "start": "node server.js",
