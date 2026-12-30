@@ -14,23 +14,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
       - name: Check tag matches manifest version
         run: |
           tag_version="${GITHUB_REF_NAME#v}"
-          manifest_version=$(node -p "require('./extension/manifest.json').version")
+          manifest_version=$(bun -e 'console.log((await Bun.file("apps/extension/manifest.json").json()).version)')
           if [ "$tag_version" != "$manifest_version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME (version $tag_version) does not match extension/manifest.json version $manifest_version"
+            echo "::error::Tag $GITHUB_REF_NAME (version $tag_version) does not match apps/extension/manifest.json version $manifest_version"
             exit 1
           fi
           echo "Version $manifest_version matches tag $GITHUB_REF_NAME"
 
-      - name: Run unit tests
-        working-directory: extension
-        run: npm test
+      - name: Run unit tests (all workspaces)
+        run: bun test
 
       - name: Build package
         id: package

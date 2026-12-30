@@ -1,2 +1,4 @@
 dist/
+node_modules/
+apps/extension/dist/
 .DS_Store

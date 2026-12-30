@@ -1,6 +1,27 @@
 # Architecture
 
-Air Tough is a Manifest V3 Chrome extension with no bundler and no background worker. A single content script loads four ES modules with `import(chrome.runtime.getURL(...))`, and a popup edits the settings.
+Air Tough is a Manifest V3 Chrome extension with no background worker. Its content script and popup are written as ES modules and bundled by `apps/extension/build.ts` (`Bun.build`, IIFE) into two self-contained classic scripts in `apps/extension/dist/`; the extension loads no other file at runtime and declares no web-accessible resources.
+
+## 0. Repository layout
+
+The repository is a Bun workspace (`package.json` at the root, one `bun.lock`). The threat rules and the music engine live once, in a shared package that both apps depend on with `workspace:*`:
+
+```mermaid
+flowchart LR
+  CORE["packages/threat-core<br/>@air-tough/threat-core<br/>assess.js · closing.js · intensity-music.js<br/>(plain ES modules, no imports)"]
+  EXT["apps/extension<br/>src/ → build.ts → dist/"]
+  SRV["apps/targets-server<br/>server.js · public/"]
+  CORE -->|"bundled into dist/content.js"| EXT
+  CORE -->|"served raw at /lib/"| SRV
+```
+
+| Command (repository root) | Does |
+|---|---|
+| `bun install` | Installs every workspace |
+| `bun test` | Runs the tests of all three workspaces |
+| `bun run build` | Builds `apps/extension/dist/` (Load unpacked from there) |
+| `bun run package` | Builds, then zips the build output into `dist/air-tough-<version>.zip` |
+| `bun run start:server` | Starts targets-server (`PORT`, `HOST`) |
 
 The data path is: **DOM scraping → closing detection → intensity number → generative Web Audio**.
 
@@ -19,10 +40,10 @@ flowchart LR
     LOOP["sample() every 500 ms<br/>+ MutationObservers<br/>+ visibilitychange"]
   end
 
-  RADAR["radar.js<br/>readRadar()<br/>ClosingTracker"]
-  ASSESS["assess.js<br/>nextThreat() / intensityFor()<br/>pure functions"]
+  RADAR["src/radar.js<br/>readRadar()<br/>+ threat-core closing.js<br/>ClosingTracker"]
+  ASSESS["threat-core assess.js<br/>nextThreat() / intensityFor()<br/>pure functions"]
   UI["ui.js<br/>createControl() in closed shadow DOM<br/>describe()"]
-  MUSIC["intensity-music.js<br/>IntensityMusic (Web Audio)"]
+  MUSIC["threat-core intensity-music.js<br/>IntensityMusic (Web Audio)"]
   POPUP["popup.html / popup.js"]
   STORE[("chrome.storage.local<br/>{enabled, volume}")]
 
@@ -40,14 +61,15 @@ flowchart LR
 
 | File | Role |
 |---|---|
-| `extension/content.js` | Orchestrator and the only module with state: the sample loop, observers, music lifecycle and settings |
-| `extension/radar.js` | Selectors, label parsing, radar status and `ClosingTracker`. Pure apart from the `doc` passed in |
-| `extension/assess.js` | Converts a distance to an intensity. Pure functions |
-| `extension/ui.js` | The on-map panel, rendered in a closed shadow root, and the status text (`describe`) |
-| `extension/intensity-music.js` | Generative Web Audio score driven by one number from 0 to 1 |
-| `extension/popup.*` | The toolbar popup with the enabled toggle and volume |
+| `apps/extension/src/content.js` | Orchestrator and the only module with state: the sample loop, observers, music lifecycle and settings |
+| `apps/extension/src/radar.js` | Selectors, label parsing and radar status. Pure apart from the `doc` passed in. Re-exports the closing tracker |
+| `packages/threat-core/closing.js` | `ClosingTracker` and its constants (`MIN_CLOSING_KM`, `HOLD_MS`, `GAP_MS`). Pure |
+| `packages/threat-core/assess.js` | Converts a distance to an intensity. Pure functions |
+| `apps/extension/src/ui.js` | The on-map panel, rendered in a closed shadow root, and the status text (`describe`) |
+| `packages/threat-core/intensity-music.js` | Generative Web Audio score driven by one number from 0 to 1 |
+| `apps/extension/src/popup.js`, `popup.html` | The toolbar popup with the enabled toggle and volume |
 
-Because `radar.js` and `assess.js` take the DOM as a parameter, the tests in `extension/tests/*.test.mjs` run them in Node.
+Because `radar.js` takes the DOM as a parameter and the threat-core modules are pure, their tests (`apps/extension/tests/`, `packages/threat-core/tests/`) run under `bun test` with no browser. The content-script test runs `src/content.js` against a fake page, with the UI and music replaced through `mock.module`.
 
 ## 2. One tick of the sample loop
 
@@ -171,7 +193,7 @@ flowchart LR
   TONE --> COMP[Compressor] --> CLIP[WaveShaper soft clip] --> MASTER[master gain = volume] --> OUT((destination))
 ```
 
-The `LAYERS` table at the top of `intensity-music.js` sets each layer's volume for a given intensity, so the mix is tuned there.
+The `LAYERS` table at the top of `packages/threat-core/intensity-music.js` sets each layer's volume for a given intensity, so the mix is tuned there.
 
 ## 7. Settings and lifecycle
 
@@ -189,18 +211,18 @@ flowchart LR
 
 ## 8. Web client on targets-server
 
-`targets-server` also serves a browser page at `/` that follows every live OSINT target instead of the one the alarm map's radar points at, and needs no Diia sign-in. It reuses the extension's threat rules and music unchanged: the server serves `extension/assess.js`, `radar.js` and `intensity-music.js` at `/lib/` from an allow-list, so there is one copy of each. The user's position stays in the browser; `/osint` is requested with no location.
+`targets-server` also serves a browser page at `/` that follows every live OSINT target instead of the one the alarm map's radar points at, and needs no Diia sign-in. It reuses the extension's threat rules and music unchanged: the server serves `assess.js`, `closing.js` and `intensity-music.js` from `packages/threat-core` at `/lib/` from an allow-list, so there is one copy of each. The user's position stays in the browser; `/osint` is requested with no location.
 
 The data path is: **`/osint` poll → `threat.js` geometry + per-target state → shared `assess.js` / `ClosingTracker` → `IntensityMusic`**.
 
-Spec: `openspec/specs/targets-web-client`, `track-threat-assessment` and `osint-tracks-proxy`. Usage: `targets-server/README.md`.
+Spec: `openspec/specs/targets-web-client`, `track-threat-assessment` and `osint-tracks-proxy`. Usage: `apps/targets-server/README.md`.
 
 ```mermaid
 flowchart LR
-  UP[("api.alerts.in.ua<br/>osint.mp")] --> SRV["targets-server/server.js<br/>GET /osint → decoded JSON"]
+  UP[("api.alerts.in.ua<br/>osint.mp")] --> SRV["apps/targets-server/server.js<br/>GET /osint → decoded JSON"]
   SRV -->|"poll every 10 s<br/>(no location sent)"| APP
 
-  subgraph Browser["targets-server/public (browser)"]
+  subgraph Browser["apps/targets-server/public (browser)"]
     GEO["navigator.geolocation<br/>or map-click pin (localStorage)"] --> APP["app.js<br/>orchestrator"]
     APP -->|"setUser(pos)<br/>assess(tracks, now)"| THREAT["threat.js<br/>distanceKm / bearingDeg / headingAtUser<br/>TrackThreats: per-id ClosingTracker + held"]
     THREAT -->|"targets, intensity, driving"| APP
@@ -210,8 +232,8 @@ flowchart LR
     APP -->|"setIntensity(x, glide 1.5 s up / 4 s down)"| MUSIC["IntensityMusic<br/>(/lib/intensity-music.js)"]
   end
 
-  ASSESS["extension/assess.js<br/>nextThreat()"] -. "served at /lib/" .-> THREAT
-  RADAR["extension/radar.js<br/>ClosingTracker"] -. "served at /lib/" .-> THREAT
+  ASSESS["packages/threat-core/assess.js<br/>nextThreat()"] -. "served at /lib/" .-> THREAT
+  RADAR["packages/threat-core/closing.js<br/>ClosingTracker"] -. "served at /lib/" .-> THREAT
 ```
 
 Per target, keyed by track id:
@@ -221,4 +243,4 @@ Per target, keyed by track id:
 - **Intensity:** `approaching = headingAtUser || tracker.approaching`, then `nextThreat` with wall-clock time and `STALE_GAP_MS` = 30 s. Ids missing from a snapshot are dropped.
 - **Overall:** the music follows the highest per-target intensity; that target (nearest on ties) is the *driving* target shown with a dashed line.
 
-`threat.js` takes `nextThreat` and `ClosingTracker` as arguments (`createThreatModel`), because `/lib/` paths exist only behind the server: the page passes the served modules, and `targets-server/test/threat.test.js` passes the real `extension/` files, so a breaking change to them fails both test suites.
+`threat.js` takes `nextThreat` and `ClosingTracker` as arguments (`createThreatModel`), because `/lib/` paths exist only behind the server: the page passes the served modules, and `apps/targets-server/test/threat.test.js` passes the same modules imported from `@air-tough/threat-core`, so a breaking change to them fails both apps' tests.

@@ -62,4 +62,4 @@ Air Tough — це розширення для браузера Chrome, яке �
 
 ---
 
-Для розробників: технічний опис, тести й інструкції на випадок змін на сайті — у [extension/README.md](extension/README.md).
+Для розробників: технічний опис, тести й інструкції на випадок змін на сайті — у [apps/extension/README.md](apps/extension/README.md).

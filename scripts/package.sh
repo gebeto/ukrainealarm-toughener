@@ -1,34 +1,21 @@
 #!/bin/sh
-# Builds dist/air-tough-<version>.zip from extension/, with only the files the browser loads.
-# Usage: ./scripts/package.sh   (prints the path of the zip)
+# Builds the extension and zips its build output (apps/extension/dist) into dist/air-tough-<version>.zip.
+# Usage: bun run package   (or ./scripts/package.sh; prints the path of the zip)
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-ext="$root/extension"
+ext="$root/apps/extension"
+build="$ext/dist"
 dist="$root/dist"
 
-version=$(node -p "require(process.argv[1]).version" "$ext/manifest.json")
+# Always rebuild, so the zip never holds a stale build. build.ts fails if a file the manifest references is missing.
+(cd "$ext" && bun build.ts) >&2
 
-# Every file the manifest references must exist, or the package would not load.
-missing=$(node -e '
-  const fs = require("fs"), path = require("path");
-  const dir = process.argv[1];
-  const m = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
-  const files = [
-    ...(m.content_scripts || []).flatMap((c) => [...(c.js || []), ...(c.css || [])]),
-    ...(m.web_accessible_resources || []).flatMap((w) => w.resources || []),
-    ...(m.action && m.action.default_popup ? [m.action.default_popup] : []),
-  ];
-  console.log(files.filter((f) => !fs.existsSync(path.join(dir, f))).join(" "));
-' "$ext")
-if [ -n "$missing" ]; then
-  echo "package.sh: files referenced by manifest.json are missing: $missing" >&2
-  exit 1
-fi
+version=$(bun -e 'console.log((await Bun.file(process.argv[1]).json()).version)' "$build/manifest.json")
 
 out="$dist/air-tough-$version.zip"
 mkdir -p "$dist"
 rm -f "$out"
-(cd "$ext" && zip -qr "$out" . -x 'tests/*' 'package.json' 'README.md' '.*' '*/.*')
+(cd "$build" && zip -qr "$out" . -x '.*' '*/.*')
 
 echo "dist/air-tough-$version.zip"

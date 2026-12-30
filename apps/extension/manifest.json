@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Air Tough: threat music for the alarm map",
+  "version": "0.2.0",
+  "description": "Plays adaptive music on map.ukrainealarm.com that intensifies as air targets fly toward your location. An audio aid, not an official warning.",
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://map.ukrainealarm.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_title": "Air Tough",
+    "default_popup": "popup.html"
+  }
+}

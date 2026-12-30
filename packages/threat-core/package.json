@@ -1,0 +1,17 @@
+{
+  "name": "@air-tough/threat-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Threat rules (distance to intensity, closing detection) and the generative music engine, shared by the extension and targets-server. Plain ES modules with no imports, loadable unbuilt in the browser.",
+  "exports": {
+    ".": "./index.js",
+    "./assess.js": "./assess.js",
+    "./closing.js": "./closing.js",
+    "./intensity-music.js": "./intensity-music.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}

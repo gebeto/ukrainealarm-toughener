@@ -1,0 +1,13 @@
+{
+  "name": "@air-tough/extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@air-tough/threat-core": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "test": "bun test"
+  }
+}
