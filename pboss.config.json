@@ -1,7 +1,7 @@
 {
   "apps": [
     {
-      "name": "air-targets",
+      "name": "targets-server",
       "script": "server.js",
       "cwd": "./apps/targets-server",
       "interpreter": "bun",
