@@ -32,6 +32,24 @@ targets server listening on 0.0.0.0:3000 (feed at /osint)
 
 Open <http://localhost:3000/>, allow location access, and press **Start music** (browsers only play audio after a click).
 
+## Run with pboss
+
+[pboss](https://www.npmjs.com/package/pboss) keeps the server running in the background, restarts it after a crash and captures its output. The app is defined in `pboss.config.json` at the repository root, so there are no flags to remember.
+
+```sh
+npm i -g pboss                   # once
+pboss start                      # at the repository root: picks up pboss.config.json
+pboss list                       # targets-server should be "online"
+pboss logs targets-server        # the startup URLs above, and any errors
+pboss restart targets-server
+pboss stop targets-server        # stop it, keep it in the list
+pboss delete targets-server      # stop it and remove it
+```
+
+- Run `pboss start` from the repository root. pboss resolves the config's relative `cwd` against the folder you run it in, so starting it from anywhere else fails with `Script not found`.
+- **Port and host:** put them in `apps/targets-server/.env` (for example `PORT=4000` or `HOST=127.0.0.1`), then `pboss restart targets-server`. Setting `PORT=… pboss start` in the shell does not work once the pboss daemon is running: the server gets the daemon's environment, not yours. `.env` is git-ignored.
+- **It comes back after a reboot.** A global pboss install sets up a per-user boot service, and pboss saves its process list. A started server returns after you log in again, still listening on all interfaces with no authentication. Run `pboss delete targets-server` when you no longer want it, or set `HOST=127.0.0.1` in `.env` to keep it local-only.
+
 ## The web client
 
 - **Map:** every track from `/osint` as an arrow rotated to its heading (a dot when the feed has none), its recent path, and a dashed line with the distance to the *driving* target, the one setting the music's intensity. Targets flying toward you are red.

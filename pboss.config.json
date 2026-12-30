@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "name": "air-targets",
+      "script": "server.js",
+      "cwd": "./apps/targets-server",
+      "interpreter": "bun",
+      "instances": 1,
+      "autorestart": true
+    }
+  ]
+}

@@ -22,6 +22,7 @@ flowchart LR
 | `bun run build` | Builds `apps/extension/dist/` (Load unpacked from there) |
 | `bun run package` | Builds, then zips the build output into `dist/air-tough-<version>.zip` |
 | `bun run start:server` | Starts targets-server (`PORT`, `HOST`) |
+| `pboss start` | Starts targets-server in the background from `pboss.config.json` (needs pboss; see [Run with pboss](apps/targets-server/README.md#run-with-pboss)) |
 
 The data path is: **DOM scraping → closing detection → intensity number → generative Web Audio**.
 
